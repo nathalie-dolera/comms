@@ -3692,311 +3692,114 @@ function renderMonthlyBarChart(payments) {
 }
 
 // ============================================
-// COMMISSION VS SOFTWARE EXPENSES (ROI TRACKER)
+// SERVICE TYPE DISTRIBUTION PIE / DONUT CHART
 // ============================================
-function getSoftwareExpenses() {
-    let list = Storage.get(Storage.KEYS.SOFTWARE_EXPENSES, null);
-    if (!list || !Array.isArray(list)) {
-        try {
-            const backup = localStorage.getItem('thalie_software_expenses_backup');
-            if (backup) list = JSON.parse(backup);
-        } catch (e) {}
-    }
-    return Array.isArray(list) ? list : [];
-}
-
-function saveSoftwareExpenses(list) {
-    Storage.set(Storage.KEYS.SOFTWARE_EXPENSES, list);
-    try {
-        localStorage.setItem('thalie_software_expenses_backup', JSON.stringify(list));
-    } catch (e) {}
-}
-
-function setSoftwareSuggestion(name) {
-    const input = document.getElementById('software-name-input');
-    if (input) input.value = name;
-}
-
-function openAddSoftwareExpenseModal(editId = null) {
-    const titleEl = document.getElementById('modal-software-title');
-    const idEl = document.getElementById('software-edit-id');
-    const nameEl = document.getElementById('software-name-input');
-    const costEl = document.getElementById('software-cost-input');
-    const billingEl = document.getElementById('software-billing-input');
-    const dateEl = document.getElementById('software-date-input');
-    const notesEl = document.getElementById('software-notes-input');
-
-    if (editId) {
-        const list = getSoftwareExpenses();
-        const item = list.find(e => e.id === editId);
-        if (item) {
-            if (titleEl) titleEl.textContent = 'Edit Software Expense';
-            if (idEl) idEl.value = item.id;
-            if (nameEl) nameEl.value = item.name || '';
-            if (costEl) costEl.value = item.cost || '';
-            if (billingEl) billingEl.value = item.billing || 'Monthly';
-            if (dateEl) dateEl.value = item.date || '';
-            if (notesEl) notesEl.value = item.notes || '';
-            openModal('modal-add-software-expense');
-            return;
-        }
-    }
-
-    if (titleEl) titleEl.textContent = 'Add Software / Tool Expense';
-    if (idEl) idEl.value = '';
-    if (nameEl) nameEl.value = '';
-    if (costEl) costEl.value = '';
-    if (billingEl) billingEl.value = 'Monthly';
-    if (dateEl) dateEl.value = new Date().toISOString().split('T')[0];
-    if (notesEl) notesEl.value = '';
-    openModal('modal-add-software-expense');
-}
-
-function handleSaveSoftwareExpense(event) {
-    event.preventDefault();
-    const id = document.getElementById('software-edit-id')?.value.trim();
-    const name = document.getElementById('software-name-input')?.value.trim();
-    const cost = parseFloat(document.getElementById('software-cost-input')?.value) || 0;
-    const billing = document.getElementById('software-billing-input')?.value || 'Monthly';
-    const date = document.getElementById('software-date-input')?.value || '';
-    const notes = document.getElementById('software-notes-input')?.value.trim() || '';
-
-    if (!name || cost <= 0) {
-        alert('Please enter a valid software name and cost greater than 0.');
-        return;
-    }
-
-    const list = getSoftwareExpenses();
-    if (id) {
-        const idx = list.findIndex(e => e.id === id);
-        if (idx !== -1) {
-            list[idx] = { ...list[idx], name, cost, billing, date, notes, updatedAt: new Date().toISOString() };
-            showToast('Software expense updated!');
-        }
-    } else {
-        const newExpense = {
-            id: 'sw-' + Date.now(),
-            name,
-            cost,
-            billing,
-            date: date || new Date().toISOString().split('T')[0],
-            notes,
-            createdAt: new Date().toISOString()
-        };
-        list.unshift(newExpense);
-        showToast('New software expense added!');
-    }
-
-    saveSoftwareExpenses(list);
-    closeModal('modal-add-software-expense');
-    renderCommissionVsSoftwareRoi(Storage.get(Storage.KEYS.PAYMENTS, []));
-}
-
-function deleteSoftwareExpense(id) {
-    if (!confirm('Are you sure you want to remove this software expense?')) return;
-    let list = getSoftwareExpenses();
-    list = list.filter(e => e.id !== id);
-    saveSoftwareExpenses(list);
-    showToast('Software expense removed.');
-    renderCommissionVsSoftwareRoi(Storage.get(Storage.KEYS.PAYMENTS, []));
-}
-
-function renderCommissionVsSoftwareRoi(payments) {
+function renderServicePieChart(payments) {
     const container = document.getElementById('service-pie-chart-container');
     if (!container) return;
 
-    if (!Array.isArray(payments)) {
-        payments = Storage.get(Storage.KEYS.PAYMENTS, []);
-    }
+    const totalsByService = {};
+    let grandTotal = 0;
 
-    // 1. Total Commission Revenue
-    let totalRevenue = 0;
     payments.forEach(p => {
+        const svc = p.service || 'Other Services';
         const amt = parseFloat(p.amount) || 0;
-        totalRevenue += amt;
+        totalsByService[svc] = (totalsByService[svc] || 0) + amt;
+        grandTotal += amt;
     });
 
-    // 2. Total Software Expenses
-    const expenses = getSoftwareExpenses();
-    let totalSoftwareCost = 0;
-    expenses.forEach(e => {
-        totalSoftwareCost += (parseFloat(e.cost) || 0);
+    const entries = Object.keys(totalsByService)
+        .map(svc => ({ service: svc, total: totalsByService[svc] }))
+        .sort((a, b) => b.total - a.total);
+
+    if (entries.length === 0 || grandTotal === 0) {
+        container.innerHTML = '<div style="padding: 40px; text-align: center; color: #8c5b52; font-family:\'Special Elite\', monospace;">No payment data recorded yet.</div>';
+        return;
+    }
+
+    const palette = ['#6b1814', '#c4615a', '#d4847e', '#8c2e28', '#b35d55', '#4a1512', '#d6a77a', '#7a2323'];
+
+    // Group items beyond top 4 into "Other"
+    let chartSlices = [];
+    if (entries.length <= 5) {
+        chartSlices = entries;
+    } else {
+        chartSlices = entries.slice(0, 4);
+        const otherTotal = entries.slice(4).reduce((sum, e) => sum + e.total, 0);
+        chartSlices.push({ service: 'Other Services', total: otherTotal });
+    }
+
+    // Build Donut Slices
+    const cx = 100;
+    const cy = 100;
+    const R = 82;
+    const r = 48;
+    let currentAngle = -Math.PI / 2; // start at top
+
+    let pathsSvg = '';
+    const legendItems = [];
+
+    chartSlices.forEach((slice, idx) => {
+        const sliceAngle = (slice.total / grandTotal) * (Math.PI * 2);
+        const startAngle = currentAngle;
+        const endAngle = currentAngle + sliceAngle;
+        currentAngle = endAngle;
+
+        const x1_out = cx + R * Math.cos(startAngle);
+        const y1_out = cy + R * Math.sin(startAngle);
+        const x2_out = cx + R * Math.cos(endAngle);
+        const y2_out = cy + R * Math.sin(endAngle);
+
+        const x1_in = cx + r * Math.cos(startAngle);
+        const y1_in = cy + r * Math.sin(startAngle);
+        const x2_in = cx + r * Math.cos(endAngle);
+        const y2_in = cy + r * Math.sin(endAngle);
+
+        const largeArc = sliceAngle > Math.PI ? 1 : 0;
+        const color = palette[idx % palette.length];
+        const pct = Math.round((slice.total / grandTotal) * 100);
+
+        // Path for donut segment
+        const d = (sliceAngle >= Math.PI * 1.999) 
+            ? `M ${cx} ${cy - R} A ${R} ${R} 0 1 1 ${cx - 0.01} ${cy - R} L ${cx - 0.01} ${cy - r} A ${r} ${r} 0 1 0 ${cx} ${cy - r} Z`
+            : `M ${x1_out} ${y1_out} A ${R} ${R} 0 ${largeArc} 1 ${x2_out} ${y2_out} L ${x2_in} ${y2_in} A ${r} ${r} 0 ${largeArc} 0 ${x1_in} ${y1_in} Z`;
+
+        pathsSvg += `
+            <path d="${d}" fill="${color}" stroke="#ffffff" stroke-width="1.5" style="transition: opacity 0.2s; cursor: pointer;">
+                <title>${slice.service}: ${formatPHP(slice.total)} (${pct}%)</title>
+            </path>
+        `;
+
+        legendItems.push(`
+            <div class="pie-legend-item">
+                <div class="pie-legend-left">
+                    <span class="pie-legend-color" style="background: ${color};"></span>
+                    <span class="pie-legend-name" title="${escapeHtml(slice.service)}">${escapeHtml(slice.service)}</span>
+                </div>
+                <div class="pie-legend-val">
+                    <span>${pct}%</span>
+                    <span style="color:#7d5e56; font-size:10.5px; margin-left:4px;">(${formatPHP(slice.total)})</span>
+                </div>
+            </div>
+        `);
     });
-
-    // 3. Net Profit and ROI Calculations
-    const netProfit = totalRevenue - totalSoftwareCost;
-    const hasExpenses = expenses.length > 0 && totalSoftwareCost > 0;
-    const isProfitable = hasExpenses && netProfit >= 0;
-    const breakEvenPercent = hasExpenses ? Math.round((totalRevenue / totalSoftwareCost) * 100) : 100;
-    const roiPercent = hasExpenses 
-        ? Math.round(((totalRevenue - totalSoftwareCost) / totalSoftwareCost) * 100)
-        : (totalRevenue > 0 ? 100 : 0);
-
-    // Format helpers
-    const netClass = netProfit >= 0 ? '#1e7029' : '#a13220';
-    const netSign = netProfit >= 0 ? '+' : '';
-
-    // Status Banner HTML
-    let bannerHtml = '';
-    if (!hasExpenses) {
-        bannerHtml = `
-            <div style="background: #faf4ee; border: 1px dashed #dcd0c2; border-radius: 6px; padding: 12px 14px; margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
-                <div>
-                    <span style="font-family:'Special Elite', monospace; font-size: 12.5px; font-weight: bold; color: var(--maroon); display: flex; align-items: center; gap: 6px;">
-                        <span>💡</span> No Software Expenses Logged Yet
-                    </span>
-                    <p style="margin: 2px 0 0; font-size: 11.5px; color: #7a5048;">
-                        Click <strong>"+ Add Software Expense"</strong> to log tools (Canva, Adobe, Figma, etc.) and calculate your real ROI.
-                    </p>
-                </div>
-            </div>
-        `;
-    } else if (isProfitable) {
-        bannerHtml = `
-            <div style="background: #eaf6ea; border: 1px solid #b7e1b7; border-radius: 6px; padding: 12px 14px; margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
-                <div>
-                    <span style="font-family:'Special Elite', monospace; font-size: 13px; font-weight: bold; color: #1e7029; display: flex; align-items: center; gap: 6px;">
-                        <span>🎉</span> ROI ACHIEVED (+${roiPercent}% Net ROI)
-                    </span>
-                    <p style="margin: 2px 0 0; font-size: 11.5px; color: #2e5934;">
-                        Your commissions have fully covered your software tools! You have earned <strong>₱${formatPHPCompact(netProfit)}</strong> in pure profit.
-                    </p>
-                </div>
-                <span style="background: #2e7d32; color: #fff; font-size: 11px; padding: 4px 10px; border-radius: 12px; font-weight: bold; font-family:'Special Elite', monospace;">
-                    ${breakEvenPercent}% Covered
-                </span>
-            </div>
-        `;
-    } else {
-        const needed = Math.abs(netProfit);
-        bannerHtml = `
-            <div style="background: #fff3ee; border: 1px solid #f6cfbf; border-radius: 6px; padding: 12px 14px; margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
-                <div>
-                    <span style="font-family:'Special Elite', monospace; font-size: 13px; font-weight: bold; color: #a13220; display: flex; align-items: center; gap: 6px;">
-                        <span>⏳</span> BREAK-EVEN IN PROGRESS (${breakEvenPercent}% Recovered)
-                    </span>
-                    <p style="margin: 2px 0 0; font-size: 11.5px; color: #7a3a2e;">
-                        Need <strong>₱${formatPHP(needed)}</strong> more in commission earnings to cover all software expenses.
-                    </p>
-                </div>
-                <span style="background: #a13220; color: #fff; font-size: 11px; padding: 4px 10px; border-radius: 12px; font-weight: bold; font-family:'Special Elite', monospace;">
-                    ${breakEvenPercent}% of Cost
-                </span>
-            </div>
-        `;
-    }
-
-    // Progress Bar (capped visually at 100%)
-    const progressFillPct = hasExpenses ? Math.min(100, Math.max(0, breakEvenPercent)) : 0;
-    const progressColor = isProfitable ? 'linear-gradient(90deg, #2e7d32, #43a047)' : 'linear-gradient(90deg, #c4615a, #8c2e28)';
-
-    // Expenses List HTML
-    let expensesListHtml = '';
-    if (expenses.length === 0) {
-        expensesListHtml = `
-            <div style="text-align: center; padding: 18px 10px; color: #8c5b52; font-style: italic; font-size: 12px; background: #faf4ee; border: 1px dashed #dcd0c2; border-radius: 4px;">
-                No software tools logged yet. Click "+ Add Software Expense" above to add your first subscription.
-            </div>
-        `;
-    } else {
-        expensesListHtml = `
-            <div style="max-height: 180px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 4px;">
-                ${expenses.map(e => `
-                    <div style="display: flex; justify-content: space-between; align-items: center; background: #ffffff; border: 1px solid #ebdccf; border-radius: 5px; padding: 7px 10px; font-size: 12px;">
-                        <div style="min-width: 0; flex: 1;">
-                            <div style="font-weight: 700; color: var(--maroon-dark); font-family: 'Playfair Display', serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-                                ${escapeHtml(e.name)}
-                            </div>
-                            <div style="font-size: 10.5px; color: #7d5e56; font-family:'Special Elite', monospace;">
-                                <span style="background: #fdf5eb; border: 1px solid #e0c8b0; border-radius: 8px; padding: 1px 6px; font-size: 9.5px; margin-right: 4px;">${escapeHtml(e.billing || 'Monthly')}</span>
-                                ${e.notes ? escapeHtml(e.notes) : (e.date ? escapeHtml(e.date) : '')}
-                            </div>
-                        </div>
-                        <div style="display: flex; align-items: center; gap: 10px; margin-left: 10px;">
-                            <span style="font-weight: 700; color: #a13220; font-family:'Playfair Display', serif; font-size: 13px;">
-                                ₱${Number(e.cost).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                            </span>
-                            <button type="button" onclick="openAddSoftwareExpenseModal('${e.id}')" title="Edit Expense" style="background: none; border: none; cursor: pointer; font-size: 12px; color: #7d5e56; padding: 2px;">
-                                ✏️
-                            </button>
-                            <button type="button" onclick="deleteSoftwareExpense('${e.id}')" title="Delete Expense" style="background: none; border: none; cursor: pointer; font-size: 13px; color: #a13220; padding: 2px;">
-                                ✕
-                            </button>
-                        </div>
-                    </div>
-                `).join('')}
-            </div>
-        `;
-    }
 
     container.innerHTML = `
-        <div style="display: flex; flex-direction: column; gap: 14px;">
-            ${bannerHtml}
-
-            <!-- 3 Key Metric Blocks -->
-            <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;">
-                <div style="background: #faf4ee; border: 1px solid #ebdccf; border-radius: 6px; padding: 10px 12px; text-align: center;">
-                    <span style="font-size: 10px; font-family:'Special Elite', monospace; color: #7d5e56; text-transform: uppercase; display: block; margin-bottom: 2px;">Total Commission</span>
-                    <div style="font-size: 16px; font-weight: 900; color: var(--maroon-dark); font-family: 'Playfair Display', serif;">
-                        ${formatPHP(totalRevenue)}
-                    </div>
-                    <span style="font-size: 9.5px; color: #8c5b52;">Client payments</span>
-                </div>
-
-                <div style="background: #faf4ee; border: 1px solid #ebdccf; border-radius: 6px; padding: 10px 12px; text-align: center;">
-                    <span style="font-size: 10px; font-family:'Special Elite', monospace; color: #7d5e56; text-transform: uppercase; display: block; margin-bottom: 2px;">Software (Paid)</span>
-                    <div style="font-size: 16px; font-weight: 900; color: #a13220; font-family: 'Playfair Display', serif;">
-                        ${formatPHP(totalSoftwareCost)}
-                    </div>
-                    <span style="font-size: 9.5px; color: #8c5b52;">${expenses.length} tool${expenses.length === 1 ? '' : 's'} logged</span>
-                </div>
-
-                <div style="background: ${netProfit >= 0 ? '#f0f9f0' : '#fff5f2'}; border: 1px solid ${netProfit >= 0 ? '#c8e6c9' : '#ffccbc'}; border-radius: 6px; padding: 10px 12px; text-align: center;">
-                    <span style="font-size: 10px; font-family:'Special Elite', monospace; color: ${netClass}; text-transform: uppercase; display: block; margin-bottom: 2px;">Net ROI Profit</span>
-                    <div style="font-size: 16px; font-weight: 900; color: ${netClass}; font-family: 'Playfair Display', serif;">
-                        ${netSign}${formatPHP(netProfit)}
-                    </div>
-                    <span style="font-size: 9.5px; font-weight: bold; color: ${netClass}; font-family:'Special Elite', monospace;">
-                        ${hasExpenses ? (netProfit >= 0 ? '+' : '') + roiPercent + '% ROI' : '100% Margin'}
-                    </span>
-                </div>
+        <div class="pie-chart-container">
+            <div class="pie-chart-svg">
+                <svg viewBox="0 0 200 200" width="100%" height="auto">
+                    ${pathsSvg}
+                    <!-- Center Hole Label -->
+                    <circle cx="${cx}" cy="${cy}" r="${r - 2}" fill="#ffffff"/>
+                    <text x="${cx}" y="${cy - 2}" font-family="'Playfair Display', serif" font-size="14" font-weight="900" fill="#4a1512" text-anchor="middle">₱${formatPHPCompact(grandTotal)}</text>
+                    <text x="${cx}" y="${cy + 12}" font-family="'Special Elite', monospace" font-size="8.5" fill="#8c5b52" text-anchor="middle">TOTAL</text>
+                </svg>
             </div>
-
-            <!-- Break-Even Progress Bar -->
-            ${hasExpenses ? `
-                <div style="background: #fdfaf6; border: 1px solid #ebdccf; border-radius: 6px; padding: 10px 12px;">
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; font-size: 11px; font-family:'Special Elite', monospace;">
-                        <span style="color: #6b4b45;">Break-Even Target (₱${formatPHPCompact(totalSoftwareCost)})</span>
-                        <span style="font-weight: bold; color: ${netClass};">${breakEvenPercent}%</span>
-                    </div>
-                    <div style="width: 100%; height: 10px; background: #e5d8cc; border-radius: 6px; overflow: hidden; position: relative;">
-                        <div style="width: ${progressFillPct}%; height: 100%; background: ${progressColor}; border-radius: 6px; transition: width 0.3s ease;"></div>
-                    </div>
-                    <div style="display: flex; justify-content: space-between; margin-top: 4px; font-size: 10px; color: #8c5b52;">
-                        <span>₱0</span>
-                        <span>${isProfitable ? '100% (Covered) 🎯' : 'Goal: 100%'}</span>
-                    </div>
-                </div>
-            ` : ''}
-
-            <!-- Logged Software / Tools List -->
-            <div>
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                    <span style="font-size: 11.5px; font-weight: bold; font-family:'Special Elite', monospace; color: var(--maroon); text-transform: uppercase;">
-                        Logged Software &amp; Paid Tools (${expenses.length})
-                    </span>
-                    <button type="button" class="btn-action btn-secondary" onclick="openAddSoftwareExpenseModal()" style="padding: 2px 8px; font-size: 10.5px;">
-                        + Add Tool Expense
-                    </button>
-                </div>
-                ${expensesListHtml}
+            <div class="pie-legend">
+                ${legendItems.join('')}
             </div>
         </div>
     `;
-}
-
-function renderServicePieChart(payments) {
-    renderCommissionVsSoftwareRoi(payments);
 }
 
 // ============================================
