@@ -10,10 +10,10 @@ const PUBLIC_KEYS = [
 ];
 const ADMIN_ONLY = new Set([
   'thalie_submissions', 'thalie_payments', 'thalie_payment_proofs',
-  'thalie_client_accounts', 'thalie_admin_users'
+  'thalie_client_accounts', 'thalie_admin_users', 'thalie_software_expenses'
 ]);
-const STAFF_WRITE = new Set(['thalie_submissions', 'thalie_payments', 'thalie_payment_proofs', 'thalie_calendar_events']);
-const PRIVATE_READ = new Set(['thalie_submissions', 'thalie_payments', 'thalie_payment_proofs']);
+const STAFF_WRITE = new Set(['thalie_submissions', 'thalie_payments', 'thalie_payment_proofs', 'thalie_calendar_events', 'thalie_software_expenses']);
+const PRIVATE_READ = new Set(['thalie_submissions', 'thalie_payments', 'thalie_payment_proofs', 'thalie_software_expenses']);
 const ALLOWED = new Set([...PUBLIC_KEYS, ...ADMIN_ONLY]);
 
 module.exports = async (req, res) => {

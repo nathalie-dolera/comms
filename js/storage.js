@@ -7,7 +7,8 @@ const Storage = {
         ADMIN_USERS: 'thalie_admin_users', ADMIN_SESSION: 'thalie_admin_session',
         DEFAULT_FEEDBACK_IMAGE: 'thalie_default_feedback_image', OUTPUT_CATEGORIES: 'thalie_output_categories',
         PAYMENTS: 'thalie_payments', PAYMENT_PROOFS: 'thalie_payment_proofs', SITE_SETTINGS: 'thalie_site_settings',
-        SERVICES: 'thalie_services', THEME: 'thalie_site_theme', CLIENT_ACCOUNTS: 'thalie_client_accounts'
+        SERVICES: 'thalie_services', THEME: 'thalie_site_theme', CLIENT_ACCOUNTS: 'thalie_client_accounts',
+        SOFTWARE_EXPENSES: 'thalie_software_expenses'
     },
     SYSTEM_FALLBACK_FEEDBACK_IMAGE: 'assets/images/default-proof.svg',
     cache: {},

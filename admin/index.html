@@ -401,13 +401,18 @@
                         </div>
                     </div>
 
-                    <!-- Service Distribution Pie / Donut Chart -->
-                    <div class="chart-card">
-                        <div class="chart-card-header">
+                    <!-- Commission vs. Software Expenses (ROI Tracker) -->
+                    <div class="chart-card" id="commission-roi-chart-card">
+                        <div class="chart-card-header" style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 10px;">
                             <div>
-                                <h3 class="chart-card-title">Services Breakdown</h3>
+                                <h3 class="chart-card-title">Commission vs. Software Expenses (ROI)</h3>
+                                <span class="chart-card-sub">Track paid software/tools, net profit &amp; break-even ROI</span>
                             </div>
-                            <span class="chart-card-sub">Revenue by Type of Service</span>
+                            <div style="display: flex; gap: 6px; align-items: center;">
+                                <button type="button" class="btn-action btn-primary" onclick="openAddSoftwareExpenseModal()" style="padding: 4px 10px; font-size: 11.5px; white-space: nowrap;">
+                                    + Add Software Expense
+                                </button>
+                            </div>
                         </div>
                         <div id="service-pie-chart-container">
                             <!-- Rendered via JS -->
@@ -1190,6 +1195,64 @@
                     <input type="text" id="service-category-input" required placeholder="Or type a new category group name">
                 </div>
                 <button type="submit" class="btn-action btn-primary" style="width: 100%; padding: 10px;">Save Service</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Add / Edit Software Expense Modal -->
+    <div class="modal-overlay" id="modal-add-software-expense">
+        <div class="modal-box" style="max-width: 480px;">
+            <div class="modal-header">
+                <h3 id="modal-software-title">Add Software / Tool Expense</h3>
+                <button type="button" class="modal-close" onclick="closeModal('modal-add-software-expense')">&times;</button>
+            </div>
+            <form onsubmit="handleSaveSoftwareExpense(event)">
+                <input type="hidden" id="software-edit-id" value="">
+                
+                <div class="admin-form-group">
+                    <label>Software / Tool Name</label>
+                    <input type="text" id="software-name-input" required placeholder="e.g. Canva Pro, Adobe Suite, Clip Studio, Figma" style="width: 100%; box-sizing: border-box;">
+                    <!-- Quick suggestions -->
+                    <div style="display: flex; gap: 5px; margin-top: 7px; flex-wrap: wrap;">
+                        <span style="font-size: 10px; color: #8c5b52; font-family:'Special Elite', monospace; align-self: center;">Quick pick:</span>
+                        <button type="button" onclick="setSoftwareSuggestion('Canva Pro')" style="padding: 2px 8px; font-size: 10.5px; border-radius: 12px; background: #faf4ee; border: 1px solid #d4c4b0; cursor: pointer; color: var(--maroon);">Canva Pro</button>
+                        <button type="button" onclick="setSoftwareSuggestion('Adobe Creative Cloud')" style="padding: 2px 8px; font-size: 10.5px; border-radius: 12px; background: #faf4ee; border: 1px solid #d4c4b0; cursor: pointer; color: var(--maroon);">Adobe Suite</button>
+                        <button type="button" onclick="setSoftwareSuggestion('Figma Pro')" style="padding: 2px 8px; font-size: 10.5px; border-radius: 12px; background: #faf4ee; border: 1px solid #d4c4b0; cursor: pointer; color: var(--maroon);">Figma</button>
+                        <button type="button" onclick="setSoftwareSuggestion('Clip Studio Paint')" style="padding: 2px 8px; font-size: 10.5px; border-radius: 12px; background: #faf4ee; border: 1px solid #d4c4b0; cursor: pointer; color: var(--maroon);">Clip Studio</button>
+                        <button type="button" onclick="setSoftwareSuggestion('ChatGPT Plus')" style="padding: 2px 8px; font-size: 10.5px; border-radius: 12px; background: #faf4ee; border: 1px solid #d4c4b0; cursor: pointer; color: var(--maroon);">ChatGPT Plus</button>
+                        <button type="button" onclick="setSoftwareSuggestion('Web Hosting / Domain')" style="padding: 2px 8px; font-size: 10.5px; border-radius: 12px; background: #faf4ee; border: 1px solid #d4c4b0; cursor: pointer; color: var(--maroon);">Hosting / Domain</button>
+                    </div>
+                </div>
+
+                <div class="admin-form-group" style="display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 12px;">
+                    <div>
+                        <label>Expense Cost (₱)</label>
+                        <input type="number" id="software-cost-input" step="any" min="0" required placeholder="e.g. 499" style="width: 100%; box-sizing: border-box;">
+                    </div>
+                    <div>
+                        <label>Billing Cycle</label>
+                        <select id="software-billing-input" style="width: 100%; box-sizing: border-box; padding: 10px; border: 1px solid #cbb8a8; border-radius: 4px; font-size: 12.5px;">
+                            <option value="Monthly">Monthly</option>
+                            <option value="Yearly">Yearly</option>
+                            <option value="One-Time">One-Time / Lifetime</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="admin-form-group">
+                    <label>Subscription / Purchase Date (Optional)</label>
+                    <input type="date" id="software-date-input" style="width: 100%; box-sizing: border-box;">
+                </div>
+
+                <div class="admin-form-group">
+                    <label>Notes / Purpose (Optional)</label>
+                    <input type="text" id="software-notes-input" placeholder="e.g. For client illustrations, assets &amp; exports" style="width: 100%; box-sizing: border-box;">
+                </div>
+
+                <div style="margin-top: 20px; display: flex; justify-content: flex-end; gap: 10px;">
+                    <button type="button" class="btn-action btn-secondary" onclick="closeModal('modal-add-software-expense')">Cancel</button>
+                    <button type="submit" class="btn-action btn-primary" id="btn-save-software-expense">Save Expense</button>
+                </div>
             </form>
         </div>
     </div>
