@@ -1771,15 +1771,96 @@ function getOutputCategories() {
     let cats = Storage.get(Storage.KEYS.OUTPUT_CATEGORIES, []);
     if (!Array.isArray(cats)) cats = [];
     const services = Storage.get(Storage.KEYS.SERVICES, []);
+    const result = [...cats];
+
     if (Array.isArray(services)) {
         services.forEach(s => {
-            const name = typeof s === 'string' ? s.trim() : (s.name || s.title || '').trim();
-            if (name && !cats.some(c => c.toLowerCase() === name.toLowerCase())) {
-                cats.push(name);
+            const sName = typeof s === 'string' ? s.trim() : (s.name || '').trim();
+            const sGroup = typeof s === 'object' && s.category ? s.category.trim() : '';
+            if (sGroup && !result.some(c => c.toLowerCase() === sGroup.toLowerCase())) {
+                result.push(sGroup);
+            }
+            if (sName && !result.some(c => c.toLowerCase() === sName.toLowerCase())) {
+                result.push(sName);
             }
         });
     }
-    return cats;
+    return result;
+}
+
+function buildGroupedOutputCategories() {
+    const rawCats = Storage.get(Storage.KEYS.OUTPUT_CATEGORIES, []);
+    const services = Storage.get(Storage.KEYS.SERVICES, []);
+    
+    // Group services by their category group (Main Section)
+    const groups = {}; // { [mainSection]: [serviceName, ...] }
+
+    // First collect all services and group under their Main Section (category)
+    if (Array.isArray(services)) {
+        services.forEach(s => {
+            if (!s) return;
+            const sName = typeof s === 'string' ? s.trim() : (s.name || '').trim();
+            const sGroup = typeof s === 'object' && s.category ? s.category.trim() : 'General';
+            if (!sName) return;
+            if (!groups[sGroup]) groups[sGroup] = [];
+            if (!groups[sGroup].some(item => item.toLowerCase() === sName.toLowerCase())) {
+                groups[sGroup].push(sName);
+            }
+        });
+    }
+
+    // Include any standalone main sections from OUTPUT_CATEGORIES
+    if (Array.isArray(rawCats)) {
+        rawCats.forEach(c => {
+            if (!c || typeof c !== 'string') return;
+            const trimmed = c.trim();
+            if (!trimmed) return;
+            if (!groups[trimmed]) {
+                groups[trimmed] = [];
+            }
+        });
+    }
+
+    // Default group if nothing exists
+    if (Object.keys(groups).length === 0) {
+        groups['General'] = [];
+    }
+
+    return groups;
+}
+
+function renderCategoryOptionsHtml(selectedVal = '') {
+    const groups = buildGroupedOutputCategories();
+    const groupKeys = Object.keys(groups);
+
+    let html = '';
+    groupKeys.forEach(groupName => {
+        const items = groups[groupName] || [];
+        
+        // Main Section header as <optgroup> so it is the main title for the service name
+        html += `<optgroup label="📁 ${escapeHtml(groupName)}">`;
+        
+        // Option to choose the Main Section itself
+        const isMainSelected = selectedVal === groupName;
+        html += `<option value="${escapeHtml(groupName)}" ${isMainSelected ? 'selected' : ''}>${escapeHtml(groupName)} (Main Section)</option>`;
+        
+        // Sub-options: individual services under this main section
+        items.forEach(svc => {
+            if (svc.toLowerCase() !== groupName.toLowerCase()) {
+                const isSvcSelected = selectedVal === svc;
+                html += `<option value="${escapeHtml(svc)}" ${isSvcSelected ? 'selected' : ''}>↳ ${escapeHtml(svc)}</option>`;
+            }
+        });
+
+        html += `</optgroup>`;
+    });
+
+    // If selectedVal is custom and not in any group or service, add it
+    if (selectedVal && !getOutputCategories().some(c => c.toLowerCase() === selectedVal.toLowerCase())) {
+        html += `<option value="${escapeHtml(selectedVal)}" selected>${escapeHtml(selectedVal)}</option>`;
+    }
+
+    return html;
 }
 
 function renderAdminOutputFilterBar() {
@@ -1919,25 +2000,28 @@ function deleteCategoryPrompt(catName) {
 function populateCategorySelect(selectedVal = '') {
     const select = document.getElementById('out-category');
     if (!select) return;
-    const cats = getOutputCategories();
-    select.innerHTML = cats.map(c => `<option value="${escapeHtml(c)}" ${c === selectedVal ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('');
-    if (selectedVal && !cats.includes(selectedVal)) {
-        select.innerHTML += `<option value="${escapeHtml(selectedVal)}" selected>${escapeHtml(selectedVal)}</option>`;
-    }
+    select.innerHTML = renderCategoryOptionsHtml(selectedVal);
 }
 
-function promptAddNewCategory() {
-    const newCat = prompt('Enter new output category name:');
-    if (!newCat || !newCat.trim()) return;
-    const trimmed = newCat.trim();
-    let cats = getOutputCategories();
+function promptAddNewMainSection() {
+    const newMain = prompt('Enter new Main Section name (e.g. Graphic Design, Web Development, Academic Services):');
+    if (!newMain || !newMain.trim()) return;
+    const trimmed = newMain.trim();
+    let cats = Storage.get(Storage.KEYS.OUTPUT_CATEGORIES, []);
+    if (!Array.isArray(cats)) cats = [];
+
     if (!cats.some(c => c.toLowerCase() === trimmed.toLowerCase())) {
         cats.push(trimmed);
         Storage.set(Storage.KEYS.OUTPUT_CATEGORIES, cats);
-        showToast(`Category "${trimmed}" added!`);
-        renderAdminOutputFilterBar();
     }
+    showToast(`Main Section "${trimmed}" added!`);
     populateCategorySelect(trimmed);
+    populateEditOutputCategorySelect(trimmed);
+    renderAdminOutputFilterBar();
+}
+
+function promptAddNewCategory() {
+    promptAddNewMainSection();
 }
 
 function consolidateDuplicateOutputs() {
@@ -2218,11 +2302,10 @@ function openEditOutputModal(id) {
     openModal('modal-edit-output');
 }
 
-function populateEditOutputCategorySelect(selected) {
+function populateEditOutputCategorySelect(selected = '') {
     const sel = document.getElementById('edit-out-category');
     if (!sel) return;
-    const cats = getOutputCategories();
-    sel.innerHTML = cats.map(c => `<option value="${c}" ${c === selected ? 'selected' : ''}>${c}</option>`).join('');
+    sel.innerHTML = renderCategoryOptionsHtml(selected);
 }
 
 function renderEditOutputSamplesPreview() {

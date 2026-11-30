@@ -934,9 +934,12 @@
                     <input type="text" id="out-title" placeholder="e.g. Chemistry Reviewer, Event Poster" required>
                 </div>
                 <div class="admin-form-group">
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-                        <label style="margin-bottom: 0;">Category</label>
-                        <button type="button" class="btn-action btn-secondary" onclick="openAddServiceModal()" style="padding: 2px 10px; font-size: 11px;">+ Add Service</button>
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; flex-wrap: wrap; gap: 6px;">
+                        <label style="margin-bottom: 0;">Category / Service</label>
+                        <div style="display: flex; gap: 6px;">
+                            <button type="button" class="btn-action btn-secondary" onclick="promptAddNewMainSection()" style="padding: 2px 8px; font-size: 11px;">+ Add Main Section</button>
+                            <button type="button" class="btn-action btn-secondary" onclick="openAddServiceModal()" style="padding: 2px 8px; font-size: 11px;">+ Add Service</button>
+                        </div>
                     </div>
                     <select id="out-category" required style="width: 100%;">
                         <!-- Populated dynamically via JS -->
@@ -971,9 +974,12 @@
                     <input type="text" id="edit-out-title" placeholder="Project Title" required>
                 </div>
                 <div class="admin-form-group">
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-                        <label style="margin-bottom: 0;">Category</label>
-                        <button type="button" class="btn-action btn-secondary" onclick="openAddServiceModal()" style="padding: 2px 10px; font-size: 11px;">+ Add Service</button>
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; flex-wrap: wrap; gap: 6px;">
+                        <label style="margin-bottom: 0;">Category / Service</label>
+                        <div style="display: flex; gap: 6px;">
+                            <button type="button" class="btn-action btn-secondary" onclick="promptAddNewMainSection()" style="padding: 2px 8px; font-size: 11px;">+ Add Main Section</button>
+                            <button type="button" class="btn-action btn-secondary" onclick="openAddServiceModal()" style="padding: 2px 8px; font-size: 11px;">+ Add Service</button>
+                        </div>
                     </div>
                     <select id="edit-out-category" required style="width: 100%;">
                         <!-- Populated dynamically via JS -->
