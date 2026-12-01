@@ -3207,20 +3207,53 @@ function renderServicesList() {
 }
 
 function handleServiceCategorySelect(val) {
-    if (val) {
-        document.getElementById('service-category-input').value = val;
+    const input = document.getElementById('service-category-input');
+    if (!input) return;
+    if (val === '__new__') {
+        input.style.display = 'block';
+        input.value = '';
+        input.focus();
+    } else if (val) {
+        input.style.display = 'none';
+        input.value = val;
+    } else {
+        input.style.display = 'none';
+        input.value = '';
     }
 }
 
-function populateServiceCategoryDropdown(currentVal) {
+function populateServiceCategoryDropdown(currentVal = '') {
     const select = document.getElementById('service-category-select');
-    if (!select) return;
+    const input = document.getElementById('service-category-input');
+    if (!select || !input) return;
     const services = getServicesList();
-    const categories = [...new Set(services.map(s => s.category || 'General').filter(Boolean))].sort();
-    select.innerHTML = '<option value="">-- Select existing category --</option>' +
+    const rawCats = Storage.get(Storage.KEYS.OUTPUT_CATEGORIES, []);
+    const categories = [...new Set([
+        ...services.map(s => s.category || 'General'),
+        ...(Array.isArray(rawCats) ? rawCats : [])
+    ])].filter(Boolean).sort();
+
+    select.innerHTML = '<option value="">-- Select existing category group --</option>' +
         categories.map(c => `<option value="${escapeHtml(c)}" ${c === currentVal ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('') +
-        '<option value="__new__">+ Type a new category below</option>';
-    if (currentVal) select.value = currentVal;
+        '<option value="__new__">+ Type a new category group</option>';
+
+    if (currentVal && categories.includes(currentVal)) {
+        select.value = currentVal;
+        input.value = currentVal;
+        input.style.display = 'none'; // Only one field when selected
+    } else if (currentVal) {
+        select.value = '__new__';
+        input.value = currentVal;
+        input.style.display = 'block';
+    } else if (categories.length > 0) {
+        select.value = categories[0];
+        input.value = categories[0];
+        input.style.display = 'none';
+    } else {
+        select.value = '__new__';
+        input.value = '';
+        input.style.display = 'block';
+    }
 }
 
 function openAddServiceModal() {
@@ -3249,7 +3282,16 @@ function handleSaveService(event) {
     event.preventDefault();
     const idx = parseInt(document.getElementById('service-edit-index').value, 10);
     const name = document.getElementById('service-name-input').value.trim();
-    const category = document.getElementById('service-category-input').value.trim() || 'General';
+    
+    const sel = document.getElementById('service-category-select');
+    const input = document.getElementById('service-category-input');
+    let category = '';
+    if (sel && sel.value && sel.value !== '__new__') {
+        category = sel.value.trim();
+    } else if (input) {
+        category = input.value.trim();
+    }
+    if (!category) category = 'General';
 
     if (!name) return;
 
