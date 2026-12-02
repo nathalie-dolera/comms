@@ -1767,99 +1767,54 @@ function deleteFeedback(id) {
 let tempOutputSamples = [];
 let adminCurrentOutputFilter = 'all';
 
-function getOutputCategories() {
+function resolveMainSection(categoryOrService) {
+    if (!categoryOrService) return 'General';
+    const clean = String(categoryOrService).trim();
+    const services = Storage.get(Storage.KEYS.SERVICES, []);
+    if (Array.isArray(services)) {
+        const match = services.find(s => s && s.name && s.name.trim().toLowerCase() === clean.toLowerCase());
+        if (match && match.category) {
+            return match.category.trim();
+        }
+    }
+    return clean;
+}
+
+function getMainSectionsList() {
     let cats = Storage.get(Storage.KEYS.OUTPUT_CATEGORIES, []);
     if (!Array.isArray(cats)) cats = [];
     const services = Storage.get(Storage.KEYS.SERVICES, []);
-    const result = [...cats];
+    const mainSections = [...cats];
 
     if (Array.isArray(services)) {
         services.forEach(s => {
-            const sName = typeof s === 'string' ? s.trim() : (s.name || '').trim();
             const sGroup = typeof s === 'object' && s.category ? s.category.trim() : '';
-            if (sGroup && !result.some(c => c.toLowerCase() === sGroup.toLowerCase())) {
-                result.push(sGroup);
-            }
-            if (sName && !result.some(c => c.toLowerCase() === sName.toLowerCase())) {
-                result.push(sName);
+            if (sGroup && !mainSections.some(c => c.toLowerCase() === sGroup.toLowerCase())) {
+                mainSections.push(sGroup);
             }
         });
     }
-    return result;
+
+    if (mainSections.length === 0) {
+        mainSections.push('General');
+    }
+
+    return mainSections;
 }
 
-function buildGroupedOutputCategories() {
-    const rawCats = Storage.get(Storage.KEYS.OUTPUT_CATEGORIES, []);
-    const services = Storage.get(Storage.KEYS.SERVICES, []);
-    
-    // Group services by their category group (Main Section)
-    const groups = {}; // { [mainSection]: [serviceName, ...] }
-
-    // First collect all services and group under their Main Section (category)
-    if (Array.isArray(services)) {
-        services.forEach(s => {
-            if (!s) return;
-            const sName = typeof s === 'string' ? s.trim() : (s.name || '').trim();
-            const sGroup = typeof s === 'object' && s.category ? s.category.trim() : 'General';
-            if (!sName) return;
-            if (!groups[sGroup]) groups[sGroup] = [];
-            if (!groups[sGroup].some(item => item.toLowerCase() === sName.toLowerCase())) {
-                groups[sGroup].push(sName);
-            }
-        });
-    }
-
-    // Include any standalone main sections from OUTPUT_CATEGORIES
-    if (Array.isArray(rawCats)) {
-        rawCats.forEach(c => {
-            if (!c || typeof c !== 'string') return;
-            const trimmed = c.trim();
-            if (!trimmed) return;
-            if (!groups[trimmed]) {
-                groups[trimmed] = [];
-            }
-        });
-    }
-
-    // Default group if nothing exists
-    if (Object.keys(groups).length === 0) {
-        groups['General'] = [];
-    }
-
-    return groups;
+function getOutputCategories() {
+    return getMainSectionsList();
 }
 
 function renderCategoryOptionsHtml(selectedVal = '') {
-    const groups = buildGroupedOutputCategories();
-    const groupKeys = Object.keys(groups);
-
-    let html = '';
-    groupKeys.forEach(groupName => {
-        const items = groups[groupName] || [];
-        
-        // Main Section header as <optgroup> so it is the main title for the service name
-        html += `<optgroup label="📁 ${escapeHtml(groupName)}">`;
-        
-        // Option to choose the Main Section itself
-        const isMainSelected = selectedVal === groupName;
-        html += `<option value="${escapeHtml(groupName)}" ${isMainSelected ? 'selected' : ''}>${escapeHtml(groupName)} (Main Section)</option>`;
-        
-        // Sub-options: individual services under this main section
-        items.forEach(svc => {
-            if (svc.toLowerCase() !== groupName.toLowerCase()) {
-                const isSvcSelected = selectedVal === svc;
-                html += `<option value="${escapeHtml(svc)}" ${isSvcSelected ? 'selected' : ''}>↳ ${escapeHtml(svc)}</option>`;
-            }
-        });
-
-        html += `</optgroup>`;
-    });
-
-    // If selectedVal is custom and not in any group or service, add it
-    if (selectedVal && !getOutputCategories().some(c => c.toLowerCase() === selectedVal.toLowerCase())) {
-        html += `<option value="${escapeHtml(selectedVal)}" selected>${escapeHtml(selectedVal)}</option>`;
+    const resolvedVal = resolveMainSection(selectedVal);
+    const sections = getMainSectionsList();
+    let html = sections.map(sec => 
+        `<option value="${escapeHtml(sec)}" ${sec.toLowerCase() === resolvedVal.toLowerCase() ? 'selected' : ''}>${escapeHtml(sec)}</option>`
+    ).join('');
+    if (resolvedVal && !sections.some(s => s.toLowerCase() === resolvedVal.toLowerCase())) {
+        html += `<option value="${escapeHtml(resolvedVal)}" selected>${escapeHtml(resolvedVal)}</option>`;
     }
-
     return html;
 }
 
@@ -2081,7 +2036,7 @@ function renderOutputs() {
     if (!container) return;
 
     if (adminCurrentOutputFilter !== 'all') {
-        list = list.filter(item => item.category === adminCurrentOutputFilter);
+        list = list.filter(item => resolveMainSection(item.category).toLowerCase() === adminCurrentOutputFilter.toLowerCase());
     }
 
     const titleEl = document.getElementById('admin-output-section-title');
@@ -2101,6 +2056,7 @@ function renderOutputs() {
     container.innerHTML = list.map(item => {
         const coverSrc = Storage.resolveAssetPath(item.coverImage || (item.samples && item.samples[0]) || '');
         const sampleCount = (item.samples && Array.isArray(item.samples) && item.samples.length > 0) ? item.samples.length : (item.coverImage ? 1 : 0);
+        const mainSec = resolveMainSection(item.category || '');
         return `
         <div class="admin-item-card">
             <div class="img-thumb">
@@ -2111,13 +2067,13 @@ function renderOutputs() {
                             <circle cx="8.5" cy="8.5" r="1.5"></circle>
                             <polyline points="21 15 16 10 5 21"></polyline>
                         </svg>
-                        <div style="font-size: 11px; color:#d4847e;">${escapeHtml(item.category || '')}</div>
+                        <div style="font-size: 11px; color:#d4847e;">${escapeHtml(mainSec)}</div>
                     </div>
                 `}
             </div>
             <div class="admin-item-body">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
-                    <span style="font-size: 10px; color: #d4847e; text-transform: uppercase; font-family:'Special Elite', monospace;">${escapeHtml(item.category || '')}</span>
+                    <span style="font-size: 10px; color: #d4847e; text-transform: uppercase; font-family:'Special Elite', monospace;">${escapeHtml(mainSec)}</span>
                     <span style="font-size: 10px; color: #8c5b52; font-family:'Special Elite', monospace;">${sampleCount} sample${sampleCount === 1 ? '' : 's'}</span>
                 </div>
                 <h4 style="margin-bottom: 8px;">${escapeHtml(item.title)}</h4>

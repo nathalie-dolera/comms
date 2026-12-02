@@ -502,6 +502,19 @@
         initOutputGallery();
         document.addEventListener('DOMContentLoaded', initOutputGallery);
 
+        function resolveMainSection(categoryOrService) {
+            if (!categoryOrService) return 'General';
+            const clean = String(categoryOrService).trim();
+            const services = Storage.get(Storage.KEYS.SERVICES, []);
+            if (Array.isArray(services)) {
+                const match = services.find(s => s && s.name && s.name.trim().toLowerCase() === clean.toLowerCase());
+                if (match && match.category) {
+                    return match.category.trim();
+                }
+            }
+            return clean;
+        }
+
         function renderFilterBar() {
             const filterContainer = document.getElementById('output-filter-bar');
             if (!filterContainer) return;
@@ -509,17 +522,28 @@
             let categories = Storage.get(Storage.KEYS.OUTPUT_CATEGORIES, []);
             if (!Array.isArray(categories)) categories = [];
 
+            const services = Storage.get(Storage.KEYS.SERVICES, []);
+            if (Array.isArray(services)) {
+                services.forEach(s => {
+                    const grp = s && s.category ? s.category.trim() : '';
+                    if (grp && !categories.some(c => c.toLowerCase() === grp.toLowerCase())) {
+                        categories.push(grp);
+                    }
+                });
+            }
+
             const outputs = Storage.get(Storage.KEYS.OUTPUTS, []);
             outputs.forEach(o => {
-                if (o.category && !categories.includes(o.category)) {
-                    categories.push(o.category);
+                const mainSec = resolveMainSection(o.category);
+                if (mainSec && !categories.some(c => c.toLowerCase() === mainSec.toLowerCase())) {
+                    categories.push(mainSec);
                 }
             });
 
             filterContainer.innerHTML = `
                 <button class="filter-btn ${currentFilter === 'all' ? 'active' : ''}" onclick="filterGallery('all', this)">All Outputs</button>
                 ${categories.map(cat => `
-                    <button class="filter-btn ${currentFilter === cat ? 'active' : ''}" onclick="filterGallery('${escapeHtml(cat)}', this)">${escapeHtml(cat)}</button>
+                    <button class="filter-btn ${currentFilter.toLowerCase() === cat.toLowerCase() ? 'active' : ''}" onclick="filterGallery('${escapeHtml(cat)}', this)">${escapeHtml(cat)}</button>
                 `).join('')}
             `;
         }
@@ -560,7 +584,7 @@
             if (!container) return;
 
             if (currentFilter !== 'all') {
-                list = list.filter(item => item.category === currentFilter);
+                list = list.filter(item => resolveMainSection(item.category).toLowerCase() === currentFilter.toLowerCase());
             }
 
             if (list.length === 0) {
@@ -571,6 +595,7 @@
             container.innerHTML = list.map(item => {
                 const samples = getItemSamples(item);
                 const totalSamples = samples.length;
+                const mainSec = resolveMainSection(item.category || '');
                 if (cardSampleIndices[item.id] === undefined || cardSampleIndices[item.id] >= totalSamples) {
                     cardSampleIndices[item.id] = 0;
                 }
@@ -611,13 +636,13 @@
                                     <circle cx="8.5" cy="8.5" r="1.5"></circle>
                                     <polyline points="21 15 16 10 5 21"></polyline>
                                 </svg>
-                                <div>${escapeHtml(item.category || 'No samples')}</div>
+                                <div>${escapeHtml(mainSec || 'No samples')}</div>
                             </div>
                         `}
                     </div>
                     <div class="polaroid-caption">
                         <div class="polaroid-title">${escapeHtml(item.title)}</div>
-                        <div class="polaroid-sub">${escapeHtml(item.category || '')}</div>
+                        <div class="polaroid-sub">${escapeHtml(mainSec)}</div>
                         <div class="polaroid-view-link">VIEW SAMPLES →</div>
                     </div>
                 </div>

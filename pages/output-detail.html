@@ -509,6 +509,19 @@
             return [];
         }
 
+        function resolveMainSection(categoryOrService) {
+            if (!categoryOrService) return 'UNCATEGORIZED';
+            const clean = String(categoryOrService).trim();
+            const services = Storage.get(Storage.KEYS.SERVICES, []);
+            if (Array.isArray(services)) {
+                const match = services.find(s => s && s.name && s.name.trim().toLowerCase() === clean.toLowerCase());
+                if (match && match.category) {
+                    return match.category.trim();
+                }
+            }
+            return clean;
+        }
+
         function renderShowcasePage() {
             const container = document.getElementById('detail-paper-content');
             if (!container) return;
@@ -530,7 +543,7 @@
 
             container.innerHTML = `
                 <div class="project-header">
-                    <span class="project-tag">${escapeHtml(currentProject.category || 'UNCATEGORIZED')}</span>
+                    <span class="project-tag">${escapeHtml(resolveMainSection(currentProject.category || 'UNCATEGORIZED'))}</span>
                     <h1 class="project-title">${escapeHtml(currentProject.title || '')}</h1>
                 </div>
 
